@@ -8,7 +8,7 @@ See also: [janeway_ezid_plugin](https://github.com/eScholarship/janeway_ezid_plu
 
 ### General
 * `janeway_version` - Prints the current version of Janeway, the git remote, the current git branch, commit hash,
-    and last log line (Requires gitpython module: pip install gitpython) [used for sentry config]
+    and last log lin this is currently used for Sentry config (Requires gitpython module)
 * `set_login_notice <on/off> <journal code or all> (--message <path-to-file> )` - sets login notice and activates/deactivates display
 * `set_default_preferred_timezone` - Find users with no preferred_timezone and set it to US/Pacific
 
