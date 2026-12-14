@@ -6,10 +6,12 @@ from plugins.cdl_utils.views import LoginDisabledView
 
 
 urlpatterns = [
-    re_path(r'^manager/$', cdl_utils_manager, name='cdl_utils_manager'),
+    re_path(r"^manager/$", cdl_utils_manager, name="cdl_utils_manager"),
 ]
 
-if getattr(settings, 'DISABLE_LOGIN', False):
+if getattr(settings, "DISABLE_LOGIN", False):
     urlpatterns.append(
-        re_path(r'^login_disabled/$', LoginDisabledView.as_view(), name='login_disabled'),
+        re_path(
+            r"^login_disabled/$", LoginDisabledView.as_view(), name="login_disabled"
+        ),
     )

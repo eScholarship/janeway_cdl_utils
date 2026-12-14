@@ -16,6 +16,7 @@ from core.files import save_file_to_article
 
 LANGUAGES = {"english": "eng", "portuguese": "por", "spanish": "spa", "french": "fra"}
 
+
 class Command(BaseCommand):
     help = "Command to import manifold items"
 
@@ -26,32 +27,20 @@ class Command(BaseCommand):
         parser.add_argument(
             "file_path",
             help="path to directory that contains csv files and export files",
-            type=str
+            type=str,
+        )
+        parser.add_argument("owner_id", help="pk of the owner", type=int)
+        parser.add_argument(
+            "--eng", help="pk of the issue to import english to", type=int
         )
         parser.add_argument(
-            "owner_id",
-            help="pk of the owner",
-            type=int
+            "--fra", help="pk of the issue to import french to", type=int
         )
         parser.add_argument(
-           "--eng",
-           help="pk of the issue to import english to",
-           type=int
+            "--por", help="pk of the issue to import portuguese to", type=int
         )
         parser.add_argument(
-           "--fra",
-           help="pk of the issue to import french to",
-           type=int
-        )
-        parser.add_argument(
-           "--por",
-           help="pk of the issue to import portuguese to",
-           type=int
-        )
-        parser.add_argument(
-           "--spa",
-           help="pk of the issue to import spanish to",
-           type=int
+            "--spa", help="pk of the issue to import spanish to", type=int
         )
 
     def get_ingestion_dir(self, path, s):
@@ -75,14 +64,16 @@ class Command(BaseCommand):
         return save_file_to_article(fobj, article, owner)
 
     def get_file_obj(self, item, path, owner):
-        with open(path, 'rb') as local_file:
-            return self.get_file_obj_from_content(item, local_file.read(), owner, path.name)
+        with open(path, "rb") as local_file:
+            return self.get_file_obj_from_content(
+                item, local_file.read(), owner, path.name
+            )
 
     def fix_html(self, html_path):
-        with open(html_path, 'r', encoding='utf-8') as f:
+        with open(html_path, "r", encoding="utf-8") as f:
             html_content = f.read()
 
-        soup = BeautifulSoup(html_content, 'html.parser')
+        soup = BeautifulSoup(html_content, "html.parser")
 
         # Remove extraneous title header
         for h in soup.find_all("h2"):
@@ -92,9 +83,9 @@ class Command(BaseCommand):
         soup.find("h3").name = "h1"
 
         # reduce the level of all the following headers
-        for tag in soup.find_all(["h3","h4"]):
+        for tag in soup.find_all(["h3", "h4"]):
             level = int(tag.name[1])
-            tag.name = f"h{level-1}"
+            tag.name = f"h{level - 1}"
             for strong in tag.find_all("strong"):
                 strong.unwrap()
 
@@ -103,7 +94,9 @@ class Command(BaseCommand):
     def import_files(self, item, html_path, image_paths, owner, css_path):
         css_file = self.get_file_obj(item, css_path, owner)
         html_content = self.fix_html(html_path)
-        html_file = self.get_file_obj_from_content(item, html_content, owner, html_path.name)
+        html_file = self.get_file_obj_from_content(
+            item, html_content, owner, html_path.name
+        )
         html_file.is_galley = True
         html_file.label = "HTML"
         html_file.save()
@@ -115,7 +108,7 @@ class Command(BaseCommand):
             type="html",
             sequence=item.get_next_galley_sequence(),
             public=True,
-            css_file=css_file
+            css_file=css_file,
         )
 
         for img_path in image_paths:
@@ -126,16 +119,12 @@ class Command(BaseCommand):
 
         item.render_galley = g
         item.save()
- 
- 
+
     def import_item(self, j, row, makers_map, collaborators_map, owner, lang):
         license = Licence.objects.get(journal=j, short_name="Copyright")
         section, _ = Section.objects.get_or_create(journal=j, name=row["section"])
         # created_at is the only date we seem to have
-        date_published = datetime.strptime(
-            row["created_at"],
-            "%Y-%m-%d %H:%M:%S.%f"
-        )
+        date_published = datetime.strptime(row["created_at"], "%Y-%m-%d %H:%M:%S.%f")
         date_published.replace(tzinfo=timezone.get_current_timezone())
         a, _created = Article.objects.get_or_create(
             journal=j,
@@ -146,7 +135,7 @@ class Command(BaseCommand):
             section=section,
             language=LANGUAGES[lang],
             stage=STAGE_PUBLISHED,
-            date_published=date_published
+            date_published=date_published,
         )
         if row["id"] in collaborators_map:
             for c in collaborators_map[row["id"]]:
@@ -158,7 +147,7 @@ class Command(BaseCommand):
                     last_name=maker["last_name"],
                     name_suffix=maker["suffix"],
                     name_prefix=maker["prefix"],
-                    order=c["position"]
+                    order=c["position"],
                 )
         return a
 
@@ -173,16 +162,20 @@ class Command(BaseCommand):
 
         j = Journal.objects.get(code=journal_code)
         owner = Account.objects.get(pk=owner_id)
-        issues = {"english": Issue.objects.get(pk=eng_id),
-                  "french": Issue.objects.get(pk=fra_id),
-                  "portuguese": Issue.objects.get(pk=por_id),
-                  "spanish": Issue.objects.get(pk=spa_id)}
+        issues = {
+            "english": Issue.objects.get(pk=eng_id),
+            "french": Issue.objects.get(pk=fra_id),
+            "portuguese": Issue.objects.get(pk=por_id),
+            "spanish": Issue.objects.get(pk=spa_id),
+        }
 
-        with open(os.path.join(file_path, "makers.csv"), mode='r', newline='') as f:
+        with open(os.path.join(file_path, "makers.csv"), mode="r", newline="") as f:
             r = csv.DictReader(f, delimiter="|")
             makers_map = {row["id"]: row for row in r}
 
-        with open(os.path.join(file_path, "collaborators.csv"), mode='r', newline='') as f:
+        with open(
+            os.path.join(file_path, "collaborators.csv"), mode="r", newline=""
+        ) as f:
             r = csv.DictReader(f, delimiter="|")
             collaborators_map = {}
             for row in r:
@@ -192,15 +185,23 @@ class Command(BaseCommand):
                 else:
                     collaborators_map[item_id].append(row)
 
-        with open(os.path.join(file_path, "texts.csv"), mode='r', newline='') as f:
+        with open(os.path.join(file_path, "texts.csv"), mode="r", newline="") as f:
             r = csv.DictReader(f, delimiter="|")
             for row in r:
                 lang, import_path = self.get_ingestion_dir(Path(file_path), row["iid"])
                 if import_path is not None:
-                    item = self.import_item(j, row, makers_map, collaborators_map, owner, lang)
+                    item = self.import_item(
+                        j, row, makers_map, collaborators_map, owner, lang
+                    )
                     issues[lang].articles.add(item)
                     issues[lang].save()
                     html_path, img_paths = self.get_files(row, import_path)
-                    self.import_files(item, html_path, img_paths, owner, import_path.joinpath("md.css"))
+                    self.import_files(
+                        item,
+                        html_path,
+                        img_paths,
+                        owner,
+                        import_path.joinpath("md.css"),
+                    )
                 else:
                     print(f"Skipping: {row}")
