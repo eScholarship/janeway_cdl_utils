@@ -90,10 +90,5 @@ DISABLE_LOGIN = True
 The test suite can be run in the context of a janeway development environment.  The general command (assuming the plugin is installed in a directory called 'cdl_utils'):
 
 ```
-python src/manage.py test cdl_utils
-```
-
-If you are using a lando development environment:
-```
-lando manage test cdl_utils
+python ./src/manage.py test cdl_utils
 ```

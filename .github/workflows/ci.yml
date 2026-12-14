@@ -77,5 +77,5 @@ jobs:
     - name: Run Django Tests with Coverage
       working-directory: ./src
       run: |
-        coverage run --source=plugins/cdl_utils/ --omit=plugins/cdl_utils/migrations/*,plugins/cdl_utils/tests/* ./manage.py test cdl_utils
+        coverage run --source=plugins/cdl_utils/,plugins/cdl_utils/management/commands/ --omit=plugins/cdl_utils/migrations/*,plugins/cdl_utils/tests/* ./manage.py test cdl_utils
         coverage report -m
