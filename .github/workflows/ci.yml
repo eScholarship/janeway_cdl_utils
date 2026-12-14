@@ -1,0 +1,81 @@
+name: Django CI
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+env:
+  DB: postgres
+  DB_HOST: 127.0.0.1
+  DB_PORT: 5432
+  DB_PASSWORD: test_password!
+  DB_VENDOR: postgres
+  DB_NAME: janeway
+  DB_USER: postgres
+  JANEWAY_SETTINGS_MODULE: core.dev_settings
+
+jobs:
+  build:
+
+    runs-on: ubuntu-latest
+    
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: test_password!
+          POSTGRES_DB: janeway
+          POSTGRES_USER: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    steps:
+    - name: Checkout Janeway
+      run: git clone --branch cdl-current-version --single-branch https://github.com/eScholarship/janeway.git .
+    - name: Checkout CDL utils Plugin
+      uses: actions/checkout@v4
+      with:
+        path: src/plugins/cdl_utils/
+    - name: Set up Python 3.11
+      uses: actions/setup-python@v3
+      with:
+        python-version: 3.11
+    - name: Install Dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install django_q ruff coverage
+    - name: Install xmllint
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --fix-missing libxml2-utils
+    - name: Check code formatting with Ruff
+      run: |
+        echo "Running formatting check..."
+        ruff format --check src/plugins/cdl_utils/
+        echo "Formatting check completed."
+    - name: Install Janeway
+      working-directory: ./src
+      run: |
+        python manage.py install_janeway --use-defaults
+    - name: Check presence of unmigrated model changes
+      working-directory: ./src
+      run: |
+        echo "Running migration checks..."
+        python manage.py makemigrations cdl_utils --check
+        echo "Migration checks completed."
+    - name: Run Django Tests
+      working-directory: ./src
+      run: |
+        python manage.py test cdl_utils
+    - name: Run Django Tests with Coverage
+      working-directory: ./src
+      run: |
+        coverage run --source=plugins/cdl_utils/ --omit=plugins/cdl_utils/migrations/*,plugins/cdl_utils/tests/* ./manage.py test cdl_utils
+        coverage report -m
