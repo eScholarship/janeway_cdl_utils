@@ -3,6 +3,7 @@ from django.core.management.base import BaseCommand
 import git
 from utils.logic import get_janeway_version
 
+
 class Command(BaseCommand):
     """
     Prints the current version of Janeway, the git remote, the current git branch, commit hash,
@@ -18,6 +19,7 @@ class Command(BaseCommand):
         :param options: dict
         :return: None
         """
+
     version = get_janeway_version()
     repo = git.Repo(search_parent_directories=True)
     remote_url = repo.remotes.origin.url

@@ -10,31 +10,43 @@ from submission.models import Article
 
 from bs4 import BeautifulSoup
 
+
 class Command(BaseCommand):
     """Backfills review assignment comments to a given journal"""
+
     help = "Backfills review assignment comments to a given journal"
 
     def add_arguments(self, parser):
-        parser.add_argument("journal_code", help="`code` of the journal to add arks", type=str)
-        parser.add_argument("ojs_server", help="which server to read from dev/stg/prd", type=str)
-        parser.add_argument("-u", "--username", help="optional - username for basic auth", type=str)
-        parser.add_argument("-p", "--password", help="optional - password for basic auth", type=str)
+        parser.add_argument(
+            "journal_code", help="`code` of the journal to add arks", type=str
+        )
+        parser.add_argument(
+            "ojs_server", help="which server to read from dev/stg/prd", type=str
+        )
+        parser.add_argument(
+            "-u", "--username", help="optional - username for basic auth", type=str
+        )
+        parser.add_argument(
+            "-p", "--password", help="optional - password for basic auth", type=str
+        )
 
     # Get the article OJS id from the import log
     def get_ojs_id(self, article):
-        ctype = ContentType.objects.get(app_label='submission', model='article')
-        desc = f'Article {article.pk} imported by Journal Transporter.'
-        e = LogEntry.objects.filter(content_type=ctype, object_id=article.pk, description__startswith=desc)
+        ctype = ContentType.objects.get(app_label="submission", model="article")
+        desc = f"Article {article.pk} imported by Journal Transporter."
+        e = LogEntry.objects.filter(
+            content_type=ctype, object_id=article.pk, description__startswith=desc
+        )
         if e.count() == 1:
             d = json.loads(e[0].description.partition("Import metadata:")[2])
-            for i in d['external_identifiers']:
-                if i['name'] == "source_id":
-                    return i['value']
+            for i in d["external_identifiers"]:
+                if i["name"] == "source_id":
+                    return i["value"]
 
         return None
 
     def strip_html(self, value):
-        soup = BeautifulSoup(value, 'html.parser')
+        soup = BeautifulSoup(value, "html.parser")
         return soup.get_text(separator="\n")
 
     def get_url_json(self, url, auth):
@@ -68,7 +80,7 @@ class Command(BaseCommand):
         ojs_url = f"https://pub-submit2-{server}.escholarship.org/ojs/index.php/pages/jt/api/journals"
 
         if not Journal.objects.filter(code=code).exists():
-            raise CommandError(f'Journal does not exist {code}')
+            raise CommandError(f"Journal does not exist {code}")
 
         journal = Journal.objects.get(code=code)
         # get default form that is created for each journal
@@ -93,12 +105,18 @@ class Command(BaseCommand):
                     assignments_url = f"{round_url}/{r}/assignments"
                     assignments = self.get_ids(assignments_url, auth)
                     for a_id in assignments:
-                        assignment = self.get_url_json(f"{assignments_url}/{a_id}", auth)
+                        assignment = self.get_url_json(
+                            f"{assignments_url}/{a_id}", auth
+                        )
                         # only try and find the matching review assignment if there are
                         # comments to place
                         if len(assignment["comments"]) > 0:
                             # some assignments have the exact same date requested but I haven't found any that also have the exact date completed
-                            ra = ReviewAssignment.objects.filter(article=article, date_requested=assignment["date_assigned"], date_complete=assignment["date_completed"])
+                            ra = ReviewAssignment.objects.filter(
+                                article=article,
+                                date_requested=assignment["date_assigned"],
+                                date_complete=assignment["date_completed"],
+                            )
                             # if the above doesn't produce a unique assignment report an error
                             if ra.count() > 1:
                                 print(f"ERROR: found multiple assignments {ra}")
@@ -112,15 +130,22 @@ class Command(BaseCommand):
                                     print(f"Adding comment to {r}")
                                     # the first item that is not visible to the author goes into comments_for_editor
                                     # else they go in a form answer marked as author_can_see=False
-                                    if not c["visible_to_author"] and (not r.comments_for_editor or len(r.comments_for_editor) == 0):
-                                        r.comments_for_editor = self.strip_html(c["comments"])
+                                    if not c["visible_to_author"] and (
+                                        not r.comments_for_editor
+                                        or len(r.comments_for_editor) == 0
+                                    ):
+                                        r.comments_for_editor = self.strip_html(
+                                            c["comments"]
+                                        )
                                     else:
-                                        answer = ReviewAssignmentAnswer.objects.create(assignment=r,
-                                                                                       original_element=form_element,
-                                                                                       author_can_see=c["visible_to_author"],
-                                                                                       answer=self.strip_html(c["comments"]))
+                                        answer = ReviewAssignmentAnswer.objects.create(
+                                            assignment=r,
+                                            original_element=form_element,
+                                            author_can_see=c["visible_to_author"],
+                                            answer=self.strip_html(c["comments"]),
+                                        )
                                         form_element.snapshot(answer)
 
                                 r.save()
             except requests.exceptions.RequestException as e:
-                raise CommandError(f'An error occurred: {e}')
+                raise CommandError(f"An error occurred: {e}")
